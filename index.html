@@ -282,6 +282,16 @@ footer small{display:block;margin-top:7px;color:#8f876d;font:500 12px Rajdhani,s
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 </style>
+<style id="offensive-usability-fixes">
+/* Correções de usabilidade da Ofensiva */
+body.fire-open .gorilla-companion,body.fire-open .offensive-toggle{visibility:hidden!important;pointer-events:none!important}
+.fire-modal{z-index:120!important}
+.fire-card{position:relative;z-index:121;max-height:min(90dvh,900px);overscroll-behavior:contain}
+#closeFire{position:relative;z-index:2;flex:0 0 auto;min-width:42px;min-height:42px;touch-action:manipulation}
+.gorilla-companion{z-index:56;max-width:calc(100vw - 24px)}
+@media(max-width:600px){.gorilla-companion{bottom:calc(82px + env(safe-area-inset-bottom))!important;right:8px;max-width:calc(100vw - 16px)}.gorilla-bubble{max-width:min(178px,calc(100vw - 126px))}}
+
+</style>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -829,14 +839,27 @@ footer small{display:block;margin-top:7px;color:#8f876d;font:500 12px Rajdhani,s
   {type:'PADRÃO NUMÉRICO',question:'Qual número vem a seguir? 1 · 1 · 2 · 3 · 5 · ?',hint:'Cada termo é formado pelos dois anteriores.',answer:'8'},
   {type:'RACIOCÍNIO',question:'Qual número completa? 2 · 5 · 10 · 17 · ?',hint:'As diferenças entre os números aumentam de 2 em 2.',answer:'26'}
  ];
- const dayNumber=Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())/86400000);const challenge=challenges[((dayNumber%challenges.length)+challenges.length)%challenges.length];
- let state={points:0,completedDay:''};try{state={...state,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
- const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+ let state={points:0,completedDay:'',progressDay:dayKey,questionIndex:0};
+ try{state={...state,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+ if(state.progressDay!==dayKey){state.progressDay=dayKey;state.questionIndex=0;}
+ state.questionIndex=Math.max(0,Math.min(Number(state.questionIndex)||0,challenges.length-1));
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
  const levels=['Faísca','Brasa','Chama','Incêndio','Inferno','APOCALIPSE'];
- function render(){const level=Math.min(Math.floor(state.points/5),levels.length-1),within=state.points%5;$('firePoints').textContent=state.points;$('fireLevel').textContent='Nível '+(level+1)+' · '+levels[level];$('fireNext').textContent=level===levels.length-1?'NÍVEL MÁXIMO':within+' / 5 para '+levels[level+1];$('fireMeterFill').style.width=(level===levels.length-1?100:(within/5)*100)+'%';$('challengeType').textContent='DESAFIO DO DIA · '+challenge.type;$('challengeQuestion').textContent=challenge.question;$('challengeHint').textContent=challenge.hint;const done=state.completedDay===dayKey;$('fireAnswer').disabled=done;$('submitFireAnswer').disabled=done;$('fireAnswer').placeholder=done?'Desafio concluído hoje':'Sua resposta';$('fireDailyStatus').textContent=done?'🔥 Você já alimentou o fogo hoje. Volte amanhã para o próximo desafio.':'Uma recompensa por dia, por navegador.';if(done)$('fireFeedback').textContent='DESAFIO CONCLUÍDO! +1 BRASA';}
- $('fireAnswerForm').addEventListener('submit',e=>{e.preventDefault();if(state.completedDay===dayKey)return;const answer=$('fireAnswer').value.trim().replace(/\s/g,'');if(answer.toLowerCase()!==challenge.answer.toLowerCase()){$('fireFeedback').textContent='Ainda não! Revise o padrão e tente novamente.';return;}state.points++;state.completedDay=dayKey;save();render();$('fireFeedback').textContent='ACERTOU! +1 BRASA. O FOGO CRESCEU!';});
- const dock=$('bottomDock');dock?.addEventListener('click',e=>{const b=e.target.closest('[data-dock="offensive"]');if(!b)return;const mascotToggle=$('offensiveToggle');if(mascotToggle&&!mascotToggle.classList.contains('active'))mascotToggle.click();modal.classList.remove('hidden');render();});
- $('closeFire')?.addEventListener('click',()=>modal.classList.add('hidden'));modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.add('hidden')});document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.add('hidden')});render();
+ const closeModal=()=>{modal.classList.add('hidden');document.body.classList.remove('fire-open');};
+ const openModal=()=>{modal.classList.remove('hidden');document.body.classList.add('fire-open');render();};
+ function render(){const level=Math.min(Math.floor(state.points/5),levels.length-1),within=state.points%5;const done=state.completedDay===dayKey;const challenge=challenges[state.questionIndex];
+  $('firePoints').textContent=state.points;$('fireLevel').textContent='Nível '+(level+1)+' · '+levels[level];$('fireNext').textContent=level===levels.length-1?'NÍVEL MÁXIMO':within+' / 5 para '+levels[level+1];$('fireMeterFill').style.width=(level===levels.length-1?100:(within/5)*100)+'%';
+  $('challengeType').textContent='DESAFIO '+(state.questionIndex+1)+' DE '+challenges.length+' · '+challenge.type;$('challengeQuestion').textContent=challenge.question;$('challengeHint').textContent=challenge.hint;
+  $('fireAnswer').disabled=done;$('submitFireAnswer').disabled=done;$('fireAnswer').placeholder=done?'Desafio concluído hoje':'Sua resposta';$('fireDailyStatus').textContent=done?'🔥 Você concluiu as perguntas de hoje. Volte amanhã para uma nova sequência.':'Responda às 3 perguntas para ganhar 1 brasa hoje.';
+  if(done)$('fireFeedback').textContent='SEQUÊNCIA CONCLUÍDA! +1 BRASA';
+ }
+ $('fireAnswerForm').addEventListener('submit',e=>{e.preventDefault();if(state.completedDay===dayKey)return;const challenge=challenges[state.questionIndex];const answer=$('fireAnswer').value.trim().replace(/\s/g,'');if(answer.toLowerCase()!==challenge.answer.toLowerCase()){$('fireFeedback').textContent='Ainda não! Revise o padrão e tente novamente.';return;}
+  if(state.questionIndex<challenges.length-1){state.questionIndex++;save();render();$('fireAnswer').value='';$('fireFeedback').textContent='CORRETO! Próxima pergunta liberada.';$('fireAnswer').focus();return;}
+  state.points++;state.completedDay=dayKey;save();render();$('fireFeedback').textContent='SEQUÊNCIA CONCLUÍDA! +1 BRASA. O FOGO CRESCEU!';
+ });
+ const dock=$('bottomDock');dock?.addEventListener('click',e=>{const b=e.target.closest('[data-dock="offensive"]');if(!b)return;const mascotToggle=$('offensiveToggle');if(mascotToggle&&!mascotToggle.classList.contains('active'))mascotToggle.click();openModal();});
+ $('closeFire')?.addEventListener('click',closeModal);modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
+ render();
 })();
 </script>
 
@@ -847,10 +870,10 @@ footer small{display:block;margin-top:7px;color:#8f876d;font:500 12px Rajdhani,s
  const lines=['NÃO DEIXA O FOGO APAGAR!!!!','POR FAVOR... A OFENSIVA PRECISA CONTINUAR.','EU AINDA ACREDITO EM VOCÊ. NÃO PARA AGORA!','OLHA PRA CHAMA! ELA ESTÁ DIMINUINDO!','NÃO ME DEIXA AQUI GRITANDO SOZINHO!','MAIS UMA AÇÃO. SÓ MAIS UMA. POR FAVOR.','A GENTE CHEGOU ATÉ AQUI... NÃO DEIXA ACABAR!','CADÊ VOCÊS?! O FOGO PRECISA DE VOCÊ!','EU NÃO QUERO VER ESSA CHAMA MORRER...','NÃO ABANDONA A OFENSIVA AGORA!!!!','ELA ESTÁ FRACA... FAZ ALGUMA COISA!','POR TUDO QUE JÁ PASSAMOS, MANTÉM ESSE FOGO ACESO!'];
  let active=false,timer=null,last=-1;try{active=localStorage.getItem('registros_suditos_offensive_mode')==='on';}catch(e){}
  function pick(){let n=Math.floor(Math.random()*lines.length);if(n===last)n=(n+1)%lines.length;last=n;message.textContent=lines[n];}
- function stop(){if(timer){clearTimeout(timer);timer=null;}}
- function schedule(){stop();if(!active)return;timer=setTimeout(()=>{if(!active)return;pick();schedule();},7000+Math.floor(Math.random()*7000));}
- function render(){const logged=app&&!app.classList.contains('hidden');root.classList.toggle('hidden',!logged);companion.classList.toggle('hidden',!active||!logged);toggle.classList.toggle('active',active);toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'🔥 OFENSIVA ACESA · DESLIGAR':'🔥 LIGAR OFENSIVA';if(active&&logged){pick();schedule();}else stop();}
- toggle.addEventListener('click',()=>{active=!active;try{localStorage.setItem('registros_suditos_offensive_mode',active?'on':'off');}catch(e){}render();});
+ function stop(){if(timer){clearInterval(timer);timer=null;}}
+ function start(){stop();if(!active)return;pick();timer=setInterval(()=>{if(active&&app&&!app.classList.contains('hidden'))pick();},10000);}
+ function render(){const logged=app&&!app.classList.contains('hidden');root.classList.toggle('hidden',!logged);companion.classList.toggle('hidden',!active||!logged);toggle.classList.toggle('active',active);toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'🔥 OFENSIVA ACESA · DESLIGAR':'🔥 LIGAR OFENSIVA';if(active&&logged){if(!timer)start();}else stop();}
+ toggle.addEventListener('click',()=>{active=!active;try{localStorage.setItem('registros_suditos_offensive_mode',active?'on':'off');}catch(e){}if(active)start();else stop();render();});
  if(app)new MutationObserver(render).observe(app,{attributes:true,attributeFilter:['class']});render();
 })();
 </script>
